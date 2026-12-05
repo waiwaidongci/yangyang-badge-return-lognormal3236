@@ -55,6 +55,17 @@ curl --fail http://127.0.0.1:18333/api/auth/login \
 
 验收可比较容量 0、5 和超过全部候选的清单，核对每个工位时段只有一单，再把停留时长固定后验证拟合失败。
 
+## 时长证明（号章配对）
+
+审批通过的运行除工位复看清单外，还提供快慢两成分，作为停留秒数的密度。进场簿记 `number` 与进场时刻，离台簿记 `stamp` 与离台时刻，每场 1–8 人。号与章的真实配对不可观测，因此把每个号与每个章的一一对应视为一种配法；只有当每个离台时刻都晚于其配对号的进场时刻时，该配法才成立。每种成立的配法以其各段停留秒数在快慢混合密度下的乘积计权。某个号仅在含同一「号—章」配对的配法之权占全部成立配法总权 `≥ 0.9` 时开时长证明。
+
+- `POST /api/desk-sessions` 以 `name`、审批通过的 `run_id` 与 `entries`/`exits` 建档；同名同内容复用同一场次。
+- `POST /api/desk-sessions/{id}/tickets` 录入晚到的双联票，认定一对号章。随后全员重算，跌破 0.9 的原证作废但保留原证号可读；重复录入相同票幂等。
+- `POST /api/desk-sessions/{id}/certificates` 为达标的号开证。带 `Idempotency-Key` 的重试沿用首次产生的证号；开证与录票共用场次行锁，先到者决定后到者所见的状态。
+- `GET /api/certificates/{number}` 回读开证时的停留时长与现时效力（`effective`）。
+
+`/api/workflow` 的 `certificates` 字段汇总九成门槛、八人上限与上述路由。
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。
@@ -70,7 +81,7 @@ curl --fail http://127.0.0.1:18333/api/auth/login \
 
 ## 源码
 
-- `backend/src/domain/` 定义观测、算法、复核门槛和样本。
+- `backend/src/domain/` 定义观测、算法、复核门槛和样本，以及时长证明的配法加权（`matching.py`、`duration_model.py`）。
 - `backend/src/routes/`、`schemas/`、`services/`、`models/` 分别处理 HTTP、数据结构、业务和查询。
 - `backend/src/worker.py` 执行后台任务。PostgreSQL 保存队列和领取租约，Redis 加速唤醒并执行请求配额。
 - `backend/migrations/` 保存数据库约束。角色、作业状态及审核枚举同时见 `backend/src/enums.py`。

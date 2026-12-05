@@ -37,6 +37,17 @@ def normalize(rows):
 RULE = {"metric": 'holdout_mixture_log_gain', "operator": '>=', "threshold": 0.045,
         "success_action": 'release_badge_desk_observations', "fallback_action": 'collect_more_desk_duration_examples'}
 
+CERTIFICATES = {
+    "quorum": 0.9,
+    "max_people_per_session": 8,
+    "admissibility": "Every exit stamp must fall later than the entry number it is paired with.",
+    "weighting": "Each admissible pairing is weighted by the product of its stay densities under the approved quick/slow mixture.",
+    "issue_rule": "A number earns a certificate only when pairings holding one number/stamp pair carry at least the quorum of total weight.",
+    "late_ticket": "A double ticket pins one number to one stamp; every number is rescored and any certificate under the quorum is voided.",
+    "routes": ["/api/desk-sessions", "/api/desk-sessions/{session_id}/tickets",
+               "/api/desk-sessions/{session_id}/certificates", "/api/certificates/{certificate_number}"],
+}
+
 
 def handoff(result):
     value = result["metrics"][RULE["metric"]]
